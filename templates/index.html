@@ -14,6 +14,9 @@
     <!-- html5-qrcode library -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     
+    <!-- QR Code generation library -->
+    <script src="https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js"></script>
+    
     <!-- Custom styles -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
@@ -228,6 +231,34 @@
                             <!-- Table rows will be populated here -->
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- QR Code Generation Section -->
+        {% if role == 'admin' %}
+        <div id="qrCodeSection" class="card mb-4" style="display: none;">
+            <div class="card-header">
+                <h5><i class="fas fa-qrcode"></i> QR Code for Product</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="qrCodeDisplay" class="mb-3">
+                    <!-- QR code will be generated here -->
+                </div>
+                <div id="qrCodeInfo" class="mb-3">
+                    <!-- Product info will be shown here -->
+                </div>
+                <div class="btn-group" role="group">
+                    <button id="printQRBtn" class="btn btn-primary">
+                        <i class="fas fa-print"></i> Print QR Code
+                    </button>
+                    <button id="downloadQRBtn" class="btn btn-secondary">
+                        <i class="fas fa-download"></i> Download PNG
+                    </button>
+                    <button id="closeQRBtn" class="btn btn-outline-secondary">
+                        <i class="fas fa-times"></i> Close
+                    </button>
                 </div>
             </div>
         </div>
