@@ -55,6 +55,9 @@ class TrackFittingApp {
             document.getElementById('qrSizeValue').textContent = e.target.value;
         });
         
+        // Debug: Add test function for QR scanning
+        window.testQRScan = (productId) => this.handleQRCodeScanned(productId || 'TF001');
+        
         // Online/offline status
         window.addEventListener('online', () => this.setOnlineStatus(true));
         window.addEventListener('offline', () => this.setOnlineStatus(false));
@@ -122,7 +125,8 @@ class TrackFittingApp {
         const config = {
             fps: 10,
             qrbox: { width: 250, height: 250 },
-            aspectRatio: 1.0
+            aspectRatio: 1.0,
+            disableFlip: false
         };
         
         // Start scanning
@@ -155,8 +159,14 @@ class TrackFittingApp {
 
     // Handle QR code scan result
     handleQRCodeScanned(productId) {
+        console.log(`Processing scanned QR code: "${productId}"`);
         this.stopScanner();
-        this.searchProductById(productId);
+        
+        // Show what was scanned
+        this.showAlert(`Scanned QR code: ${productId}`, 'info');
+        
+        // Search for the product
+        this.searchProductById(productId.trim());
         
         // Cache scan in offline storage
         this.cacheOfflineScan(productId);
@@ -183,25 +193,29 @@ class TrackFittingApp {
     // Search product by ID (used by both QR scan and manual search)
     async searchProductById(productId) {
         try {
-            this.showAlert('Searching for product...', 'info');
+            console.log(`Searching for product ID: "${productId}"`);
+            this.showAlert(`Searching for product: ${productId}...`, 'info');
             
             const response = await fetch(`/api/search/${encodeURIComponent(productId)}`);
             
             if (response.ok) {
                 const data = await response.json();
+                console.log('Search response:', data);
                 if (data.success) {
                     this.displayProductDetails(data.fitting);
                     this.cacheOfflineScan(productId, data.fitting);
                 } else {
+                    console.log(`Product not found in database: ${productId}`);
                     this.showAlert(`Product not found: ${productId}`, 'warning');
                     this.checkOfflineCache(productId);
                 }
             } else {
+                console.error(`HTTP error: ${response.status}`);
                 throw new Error(`HTTP ${response.status}`);
             }
         } catch (error) {
             console.error('Error searching product:', error);
-            this.showAlert('Error searching product. Checking offline cache...', 'warning');
+            this.showAlert(`Error searching product "${productId}". Checking offline cache...`, 'warning');
             this.checkOfflineCache(productId);
         }
     }
