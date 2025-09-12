@@ -456,27 +456,23 @@ class TrackFittingApp {
         const qrCodeDisplay = document.getElementById('qrCodeDisplay');
         qrCodeDisplay.innerHTML = '';
         
-        // Generate QR code
-        const canvas = document.createElement('canvas');
-        
-        QRCode.toCanvas(canvas, fitting.product_id, {
-            width: 300,
-            height: 300,
-            margin: 2,
-            color: {
-                dark: '#000000',
-                light: '#FFFFFF'
-            }
-        }, (error) => {
-            if (error) {
-                console.error('QR Code generation error:', error);
-                this.showAlert('Error generating QR code', 'danger');
-                return;
-            }
+        // Generate QR code using QRious
+        try {
+            const canvas = document.createElement('canvas');
+            const qr = new QRious({
+                element: canvas,
+                value: fitting.product_id,
+                size: 300,
+                background: '#ffffff',
+                foreground: '#000000'
+            });
             
             qrCodeDisplay.appendChild(canvas);
             this.showAlert(`QR code generated for ${fitting.product_id}`, 'success');
-        });
+        } catch (error) {
+            console.error('QR Code generation error:', error);
+            this.showAlert('Error generating QR code', 'danger');
+        }
         
         document.getElementById('qrCodeSection').style.display = 'block';
     }
