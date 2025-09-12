@@ -36,6 +36,11 @@ class TrackFittingApp {
         // Form submission
         document.getElementById('addFittingForm')?.addEventListener('submit', (e) => this.handleFormSubmit(e));
         
+        // QR Code generation controls
+        document.getElementById('printQRBtn')?.addEventListener('click', () => this.printQRCode());
+        document.getElementById('downloadQRBtn')?.addEventListener('click', () => this.downloadQRCode());
+        document.getElementById('closeQRBtn')?.addEventListener('click', () => this.hideAllSections());
+        
         // Online/offline status
         window.addEventListener('online', () => this.setOnlineStatus(true));
         window.addEventListener('offline', () => this.setOnlineStatus(false));
@@ -63,7 +68,7 @@ class TrackFittingApp {
 
     // Hide all sections
     hideAllSections() {
-        const sections = ['scannerSection', 'searchSection', 'adminSection', 'productDetails', 'fittingForm', 'allFittingsSection'];
+        const sections = ['scannerSection', 'searchSection', 'adminSection', 'productDetails', 'fittingForm', 'allFittingsSection', 'qrCodeSection'];
         sections.forEach(sectionId => {
             const section = document.getElementById(sectionId);
             if (section) section.style.display = 'none';
@@ -354,7 +359,7 @@ class TrackFittingApp {
         const tableBody = document.getElementById('allFittingsTable');
         
         if (fittings.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No fittings found</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No fittings found</td></tr>';
         } else {
             tableBody.innerHTML = fittings.map(fitting => `
                 <tr>
@@ -367,8 +372,11 @@ class TrackFittingApp {
                         <button class="btn btn-sm btn-outline-primary me-1" onclick="app.showAddFittingForm(${JSON.stringify(fitting).replace(/"/g, '&quot;')})">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-success" onclick="app.displayProductDetails(${JSON.stringify(fitting).replace(/"/g, '&quot;')})">
+                        <button class="btn btn-sm btn-outline-success me-1" onclick="app.displayProductDetails(${JSON.stringify(fitting).replace(/"/g, '&quot;')})">
                             <i class="fas fa-eye"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning" onclick="app.generateQRCode(${JSON.stringify(fitting).replace(/"/g, '&quot;')})">
+                            <i class="fas fa-qrcode"></i>
                         </button>
                     </td>
                 </tr>
@@ -427,6 +435,151 @@ class TrackFittingApp {
         } else {
             this.showAlert(`Product not found: ${productId}`, 'warning');
         }
+    }
+
+    // QR Code generation functionality
+    generateQRCode(fitting) {
+        this.hideAllSections();
+        
+        // Store current fitting for print/download functionality
+        this.currentFitting = fitting;
+        
+        // Display product info
+        const qrCodeInfo = document.getElementById('qrCodeInfo');
+        qrCodeInfo.innerHTML = `
+            <h6><strong>Product ID:</strong> ${fitting.product_id}</h6>
+            <p><strong>Type:</strong> ${fitting.type} | <strong>Location:</strong> ${fitting.location}</p>
+            <small class="text-muted">QR code contains: ${fitting.product_id}</small>
+        `;
+        
+        // Clear previous QR code
+        const qrCodeDisplay = document.getElementById('qrCodeDisplay');
+        qrCodeDisplay.innerHTML = '';
+        
+        // Generate QR code
+        const canvas = document.createElement('canvas');
+        
+        QRCode.toCanvas(canvas, fitting.product_id, {
+            width: 300,
+            height: 300,
+            margin: 2,
+            color: {
+                dark: '#000000',
+                light: '#FFFFFF'
+            }
+        }, (error) => {
+            if (error) {
+                console.error('QR Code generation error:', error);
+                this.showAlert('Error generating QR code', 'danger');
+                return;
+            }
+            
+            qrCodeDisplay.appendChild(canvas);
+            this.showAlert(`QR code generated for ${fitting.product_id}`, 'success');
+        });
+        
+        document.getElementById('qrCodeSection').style.display = 'block';
+    }
+
+    printQRCode() {
+        if (!this.currentFitting) {
+            this.showAlert('No QR code to print', 'warning');
+            return;
+        }
+        
+        // Create a new window for printing with the QR code and product info
+        const printWindow = window.open('', '_blank');
+        const canvas = document.querySelector('#qrCodeDisplay canvas');
+        
+        if (!canvas) {
+            this.showAlert('No QR code to print', 'warning');
+            return;
+        }
+        
+        const fitting = this.currentFitting;
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>QR Code - ${fitting.product_id}</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        text-align: center; 
+                        padding: 20px;
+                        background: white;
+                        color: black;
+                    }
+                    .qr-container { 
+                        border: 2px solid #000; 
+                        padding: 20px; 
+                        margin: 20px auto; 
+                        display: inline-block;
+                        background: white;
+                    }
+                    h2 { margin-bottom: 10px; color: #000; }
+                    .product-details { 
+                        margin: 15px 0; 
+                        font-size: 14px;
+                        color: #333;
+                    }
+                    .product-details div { margin: 5px 0; }
+                    @media print {
+                        body { margin: 0; }
+                        .qr-container { border: 2px solid #000; }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="qr-container">
+                    <h2>Indian Railways - Track Fitting</h2>
+                    <div class="product-details">
+                        <div><strong>Product ID:</strong> ${fitting.product_id}</div>
+                        <div><strong>Type:</strong> ${fitting.type}</div>
+                        <div><strong>Location:</strong> ${fitting.location}</div>
+                        <div><strong>Supplier:</strong> ${fitting.supplier}</div>
+                    </div>
+                    <img src="${canvas.toDataURL()}" alt="QR Code for ${fitting.product_id}" style="max-width: 300px;">
+                    <div style="margin-top: 10px; font-size: 12px; color: #666;">
+                        Scan this QR code to view fitting details
+                    </div>
+                </div>
+            </body>
+            </html>
+        `);
+        
+        printWindow.document.close();
+        
+        // Trigger print dialog
+        printWindow.onload = () => {
+            printWindow.print();
+        };
+    }
+
+    downloadQRCode() {
+        if (!this.currentFitting) {
+            this.showAlert('No QR code to download', 'warning');
+            return;
+        }
+        
+        const canvas = document.querySelector('#qrCodeDisplay canvas');
+        
+        if (!canvas) {
+            this.showAlert('No QR code to download', 'warning');
+            return;
+        }
+        
+        // Create download link
+        const link = document.createElement('a');
+        link.download = `QR_${this.currentFitting.product_id}.png`;
+        link.href = canvas.toDataURL();
+        
+        // Trigger download
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        this.showAlert(`QR code downloaded as QR_${this.currentFitting.product_id}.png`, 'success');
     }
 
     // Online/offline status management
