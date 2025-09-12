@@ -208,14 +208,25 @@
         <!-- All Fittings Section -->
         {% if role == 'admin' %}
         <div id="allFittingsSection" class="card mb-4" style="display: none;">
-            <div class="card-header">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5><i class="fas fa-list"></i> All Fittings</h5>
+                <div class="btn-group" role="group">
+                    <button id="selectAllBtn" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-check-square"></i> Select All
+                    </button>
+                    <button id="bulkQRBtn" class="btn btn-sm btn-warning" disabled>
+                        <i class="fas fa-qrcode"></i> Generate QR Codes
+                    </button>
+                </div>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-striped">
                         <thead>
                             <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAllCheckbox" class="form-check-input">
+                                </th>
                                 <th>Product ID</th>
                                 <th>Type</th>
                                 <th>Manufacturing Date</th>
@@ -237,25 +248,82 @@
         {% if role == 'admin' %}
         <div id="qrCodeSection" class="card mb-4" style="display: none;">
             <div class="card-header">
-                <h5><i class="fas fa-qrcode"></i> QR Code for Product</h5>
+                <h5><i class="fas fa-qrcode"></i> QR Code Generator</h5>
             </div>
-            <div class="card-body text-center">
-                <div id="qrCodeDisplay" class="mb-3">
-                    <!-- QR code will be generated here -->
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8 text-center">
+                        <div id="qrCodeDisplay" class="mb-3">
+                            <!-- QR code will be generated here -->
+                        </div>
+                        <div id="qrCodeInfo" class="mb-3">
+                            <!-- Product info will be shown here -->
+                        </div>
+                        <div class="btn-group" role="group">
+                            <button id="printQRBtn" class="btn btn-primary">
+                                <i class="fas fa-print"></i> Print QR Code
+                            </button>
+                            <button id="downloadQRBtn" class="btn btn-secondary">
+                                <i class="fas fa-download"></i> Download PNG
+                            </button>
+                            <button id="closeQRBtn" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i> Close
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <h6><i class="fas fa-palette"></i> Customize Style</h6>
+                        <div class="mb-3">
+                            <label for="qrForegroundColor" class="form-label">QR Code Color</label>
+                            <input type="color" class="form-control form-control-color" id="qrForegroundColor" value="#000000">
+                        </div>
+                        <div class="mb-3">
+                            <label for="qrBackgroundColor" class="form-label">Background Color</label>
+                            <input type="color" class="form-control form-control-color" id="qrBackgroundColor" value="#ffffff">
+                        </div>
+                        <div class="mb-3">
+                            <label for="qrSize" class="form-label">Size: <span id="qrSizeValue">300</span>px</label>
+                            <input type="range" class="form-range" id="qrSize" min="200" max="500" value="300">
+                        </div>
+                        <div class="mb-3">
+                            <label for="qrStyle" class="form-label">Style</label>
+                            <select class="form-select" id="qrStyle">
+                                <option value="square">Square</option>
+                                <option value="circle">Rounded</option>
+                            </select>
+                        </div>
+                        <button id="updateQRBtn" class="btn btn-sm btn-outline-primary w-100">
+                            <i class="fas fa-sync"></i> Update Style
+                        </button>
+                    </div>
                 </div>
-                <div id="qrCodeInfo" class="mb-3">
-                    <!-- Product info will be shown here -->
+            </div>
+        </div>
+
+        <!-- Bulk QR Code Generation Section -->
+        <div id="bulkQRSection" class="card mb-4" style="display: none;">
+            <div class="card-header">
+                <h5><i class="fas fa-qrcode"></i> Bulk QR Code Generation</h5>
+            </div>
+            <div class="card-body">
+                <div id="bulkQRInfo" class="mb-3">
+                    <!-- Bulk generation info will be shown here -->
                 </div>
-                <div class="btn-group" role="group">
-                    <button id="printQRBtn" class="btn btn-primary">
-                        <i class="fas fa-print"></i> Print QR Code
-                    </button>
-                    <button id="downloadQRBtn" class="btn btn-secondary">
-                        <i class="fas fa-download"></i> Download PNG
-                    </button>
-                    <button id="closeQRBtn" class="btn btn-outline-secondary">
-                        <i class="fas fa-times"></i> Close
-                    </button>
+                <div id="bulkQRDisplay" class="row">
+                    <!-- Bulk QR codes will be generated here -->
+                </div>
+                <div class="text-center mt-3">
+                    <div class="btn-group" role="group">
+                        <button id="printAllQRBtn" class="btn btn-primary">
+                            <i class="fas fa-print"></i> Print All QR Codes
+                        </button>
+                        <button id="downloadAllQRBtn" class="btn btn-secondary">
+                            <i class="fas fa-download"></i> Download All
+                        </button>
+                        <button id="closeBulkQRBtn" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Close
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -274,7 +342,7 @@
     <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js"></script>
     
     <!-- Custom JS -->
-    <script src="{{ url_for('static', filename='js/main.js') }}?v=1.1"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}?v=2.0"></script>
     
     <!-- Login Template for unauthenticated access -->
     {% if not user %}

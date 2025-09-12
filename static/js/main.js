@@ -41,6 +41,20 @@ class TrackFittingApp {
         document.getElementById('downloadQRBtn')?.addEventListener('click', () => this.downloadQRCode());
         document.getElementById('closeQRBtn')?.addEventListener('click', () => this.hideAllSections());
         
+        // Bulk QR Code controls
+        document.getElementById('selectAllBtn')?.addEventListener('click', () => this.toggleSelectAll());
+        document.getElementById('selectAllCheckbox')?.addEventListener('change', () => this.handleSelectAllCheckbox());
+        document.getElementById('bulkQRBtn')?.addEventListener('click', () => this.generateBulkQRCodes());
+        document.getElementById('printAllQRBtn')?.addEventListener('click', () => this.printAllQRCodes());
+        document.getElementById('downloadAllQRBtn')?.addEventListener('click', () => this.downloadAllQRCodes());
+        document.getElementById('closeBulkQRBtn')?.addEventListener('click', () => this.hideAllSections());
+        
+        // QR Style customization controls
+        document.getElementById('updateQRBtn')?.addEventListener('click', () => this.updateQRStyle());
+        document.getElementById('qrSize')?.addEventListener('input', (e) => {
+            document.getElementById('qrSizeValue').textContent = e.target.value;
+        });
+        
         // Online/offline status
         window.addEventListener('online', () => this.setOnlineStatus(true));
         window.addEventListener('offline', () => this.setOnlineStatus(false));
@@ -68,7 +82,7 @@ class TrackFittingApp {
 
     // Hide all sections
     hideAllSections() {
-        const sections = ['scannerSection', 'searchSection', 'adminSection', 'productDetails', 'fittingForm', 'allFittingsSection', 'qrCodeSection'];
+        const sections = ['scannerSection', 'searchSection', 'adminSection', 'productDetails', 'fittingForm', 'allFittingsSection', 'qrCodeSection', 'bulkQRSection'];
         sections.forEach(sectionId => {
             const section = document.getElementById(sectionId);
             if (section) section.style.display = 'none';
@@ -359,10 +373,13 @@ class TrackFittingApp {
         const tableBody = document.getElementById('allFittingsTable');
         
         if (fittings.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No fittings found</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No fittings found</td></tr>';
         } else {
             tableBody.innerHTML = fittings.map(fitting => `
                 <tr>
+                    <td>
+                        <input type="checkbox" class="form-check-input fitting-checkbox" value="${fitting.product_id}" onchange="app.updateBulkButton()">
+                    </td>
                     <td>${fitting.product_id}</td>
                     <td>${fitting.type}</td>
                     <td>${fitting.manufacturing_date}</td>
@@ -382,6 +399,9 @@ class TrackFittingApp {
                 </tr>
             `).join('');
         }
+        
+        // Add event listeners for bulk selection
+        this.updateBulkButton();
         
         document.getElementById('allFittingsSection').style.display = 'block';
     }
@@ -456,15 +476,16 @@ class TrackFittingApp {
         const qrCodeDisplay = document.getElementById('qrCodeDisplay');
         qrCodeDisplay.innerHTML = '';
         
-        // Generate QR code using QRious
+        // Generate QR code using QRious with custom styling
         try {
             const canvas = document.createElement('canvas');
+            const style = this.getQRStyle();
             const qr = new QRious({
                 element: canvas,
                 value: fitting.product_id,
-                size: 300,
-                background: '#ffffff',
-                foreground: '#000000'
+                size: style.size,
+                background: style.background,
+                foreground: style.foreground
             });
             
             qrCodeDisplay.appendChild(canvas);
@@ -576,6 +597,258 @@ class TrackFittingApp {
         document.body.removeChild(link);
         
         this.showAlert(`QR code downloaded as QR_${this.currentFitting.product_id}.png`, 'success');
+    }
+
+    // Bulk QR Code functionality
+    toggleSelectAll() {
+        const checkboxes = document.querySelectorAll('.fitting-checkbox');
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+        
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = !allChecked;
+        });
+        
+        selectAllCheckbox.checked = !allChecked;
+        this.updateBulkButton();
+    }
+
+    handleSelectAllCheckbox() {
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        const checkboxes = document.querySelectorAll('.fitting-checkbox');
+        
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAllCheckbox.checked;
+        });
+        
+        this.updateBulkButton();
+    }
+
+    updateBulkButton() {
+        const selectedCheckboxes = document.querySelectorAll('.fitting-checkbox:checked');
+        const bulkQRBtn = document.getElementById('bulkQRBtn');
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        
+        if (bulkQRBtn) {
+            bulkQRBtn.disabled = selectedCheckboxes.length === 0;
+            bulkQRBtn.innerHTML = `<i class="fas fa-qrcode"></i> Generate QR Codes (${selectedCheckboxes.length})`;
+        }
+        
+        // Update select all checkbox state
+        if (selectAllCheckbox) {
+            const allCheckboxes = document.querySelectorAll('.fitting-checkbox');
+            if (allCheckboxes.length > 0) {
+                selectAllCheckbox.checked = selectedCheckboxes.length === allCheckboxes.length;
+                selectAllCheckbox.indeterminate = selectedCheckboxes.length > 0 && selectedCheckboxes.length < allCheckboxes.length;
+            }
+        }
+    }
+
+    async generateBulkQRCodes() {
+        const selectedCheckboxes = document.querySelectorAll('.fitting-checkbox:checked');
+        
+        if (selectedCheckboxes.length === 0) {
+            this.showAlert('Please select at least one fitting', 'warning');
+            return;
+        }
+
+        this.hideAllSections();
+
+        // Get fitting data for selected items
+        const selectedProductIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+        
+        try {
+            const response = await fetch('/api/fittings');
+            if (response.ok) {
+                const data = await response.json();
+                const selectedFittings = data.fittings.filter(fitting => 
+                    selectedProductIds.includes(fitting.product_id)
+                );
+                
+                this.displayBulkQRCodes(selectedFittings);
+            }
+        } catch (error) {
+            console.error('Error loading fittings for bulk generation:', error);
+            this.showAlert('Error loading fitting data', 'danger');
+        }
+    }
+
+    displayBulkQRCodes(fittings) {
+        const bulkQRInfo = document.getElementById('bulkQRInfo');
+        const bulkQRDisplay = document.getElementById('bulkQRDisplay');
+        
+        bulkQRInfo.innerHTML = `
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                Generating ${fittings.length} QR codes. You can print all at once or download individual codes.
+            </div>
+        `;
+        
+        bulkQRDisplay.innerHTML = '';
+        
+        fittings.forEach(fitting => {
+            const qrContainer = document.createElement('div');
+            qrContainer.className = 'col-lg-3 col-md-4 col-sm-6 mb-4';
+            
+            const canvas = document.createElement('canvas');
+            const qr = new QRious({
+                element: canvas,
+                value: fitting.product_id,
+                size: 200,
+                background: this.getQRStyle().background,
+                foreground: this.getQRStyle().foreground
+            });
+            
+            qrContainer.innerHTML = `
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div class="qr-container mb-2"></div>
+                        <h6 class="card-title">${fitting.product_id}</h6>
+                        <p class="card-text small">${fitting.type}<br>${fitting.location}</p>
+                        <button class="btn btn-sm btn-outline-primary" onclick="app.downloadSingleQR('${fitting.product_id}')">
+                            <i class="fas fa-download"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            qrContainer.querySelector('.qr-container').appendChild(canvas);
+            bulkQRDisplay.appendChild(qrContainer);
+        });
+        
+        document.getElementById('bulkQRSection').style.display = 'block';
+        this.showAlert(`Generated ${fittings.length} QR codes`, 'success');
+    }
+
+    getQRStyle() {
+        return {
+            background: document.getElementById('qrBackgroundColor')?.value || '#ffffff',
+            foreground: document.getElementById('qrForegroundColor')?.value || '#000000',
+            size: parseInt(document.getElementById('qrSize')?.value || '300')
+        };
+    }
+
+    updateQRStyle() {
+        if (this.currentFitting) {
+            this.generateQRCode(this.currentFitting);
+        } else {
+            this.showAlert('Please generate a QR code first', 'warning');
+        }
+    }
+
+    downloadSingleQR(productId) {
+        const canvas = document.querySelector(`[onclick="app.downloadSingleQR('${productId}')"]`)
+            ?.closest('.card').querySelector('canvas');
+        
+        if (canvas) {
+            const link = document.createElement('a');
+            link.download = `QR_${productId}.png`;
+            link.href = canvas.toDataURL();
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            this.showAlert(`Downloaded QR code for ${productId}`, 'success');
+        }
+    }
+
+    printAllQRCodes() {
+        const bulkQRDisplay = document.getElementById('bulkQRDisplay');
+        
+        if (!bulkQRDisplay || bulkQRDisplay.children.length === 0) {
+            this.showAlert('No QR codes to print', 'warning');
+            return;
+        }
+        
+        const printWindow = window.open('', '_blank');
+        const canvases = bulkQRDisplay.querySelectorAll('canvas');
+        
+        let printContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Bulk QR Codes - Indian Railways</title>
+                <style>
+                    body { 
+                        font-family: Arial, sans-serif; 
+                        background: white;
+                        color: black;
+                        margin: 20px;
+                    }
+                    .qr-grid { 
+                        display: grid; 
+                        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+                        gap: 20px; 
+                    }
+                    .qr-item { 
+                        border: 2px solid #000; 
+                        padding: 15px; 
+                        text-align: center;
+                        background: white;
+                        page-break-inside: avoid;
+                    }
+                    h1 { text-align: center; margin-bottom: 30px; }
+                    .product-info { margin: 10px 0; font-size: 14px; }
+                    @media print {
+                        body { margin: 0; }
+                        .qr-item { border: 2px solid #000; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Indian Railways - Track Fitting QR Codes</h1>
+                <div class="qr-grid">
+        `;
+        
+        canvases.forEach(canvas => {
+            const card = canvas.closest('.card');
+            const productId = card.querySelector('.card-title').textContent;
+            const productInfo = card.querySelector('.card-text').innerHTML;
+            
+            printContent += `
+                <div class="qr-item">
+                    <img src="${canvas.toDataURL()}" alt="QR Code for ${productId}" style="max-width: 200px;">
+                    <div class="product-info">
+                        <strong>${productId}</strong><br>
+                        ${productInfo.replace('<br>', ' | ')}
+                    </div>
+                </div>
+            `;
+        });
+        
+        printContent += `
+                </div>
+            </body>
+            </html>
+        `;
+        
+        printWindow.document.write(printContent);
+        printWindow.document.close();
+        printWindow.onload = () => {
+            printWindow.print();
+        };
+    }
+
+    downloadAllQRCodes() {
+        const canvases = document.querySelectorAll('#bulkQRDisplay canvas');
+        
+        if (canvases.length === 0) {
+            this.showAlert('No QR codes to download', 'warning');
+            return;
+        }
+        
+        canvases.forEach(canvas => {
+            const card = canvas.closest('.card');
+            const productId = card.querySelector('.card-title').textContent;
+            
+            const link = document.createElement('a');
+            link.download = `QR_${productId}.png`;
+            link.href = canvas.toDataURL();
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+        
+        this.showAlert(`Downloaded ${canvases.length} QR codes`, 'success');
     }
 
     // Online/offline status management
